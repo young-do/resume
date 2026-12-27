@@ -1,12 +1,12 @@
 import rehypeExternalLinks from 'rehype-external-links';
 import rehypeStringify from 'rehype-stringify';
-import matter from 'gray-matter';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import type { Heading, Nodes, Root, RootContent } from 'mdast';
 import type { Root as HastRoot } from 'hast';
 import { unified } from 'unified';
+import { parseFrontmatter } from './frontmatter.ts';
 
 export type SummarySection = {
   title: string;
@@ -33,7 +33,7 @@ const summaryMarkdownProcessor = unified()
   .use(rehypeStringify);
 
 export const parseSummaryMarkdown = async (markdown: string): Promise<ParsedSummary> => {
-  const { content, data: meta } = matter(markdown);
+  const { content, data: meta } = parseFrontmatter(markdown);
   const root = summaryMarkdownProcessor.parse(content) as Root;
   const children = root.children ?? [];
   const introNodes: RootContent[] = [];
