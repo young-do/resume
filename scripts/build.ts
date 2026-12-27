@@ -5,6 +5,7 @@ import { parseResumeMarkdown } from '../src/lib/markdown.ts';
 import { parseSummaryMarkdown } from '../src/lib/summaryMarkdown.ts';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const templatesDir = path.join(rootDir, 'src', 'templates');
 const distDir = path.join(rootDir, 'dist');
 const isProd = process.env.NODE_ENV === 'production';
 
@@ -15,6 +16,9 @@ const escapeHtml = (value: string): string =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
+
+const applyTemplate = (template: string, values: Record<string, string>): string =>
+  template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => values[key] ?? '');
 
 const analyticsScripts = isProd
   ? `
@@ -35,7 +39,10 @@ const analyticsScripts = isProd
   : '';
 
 const renderIndexPage = async (): Promise<string> => {
-  const resumeMarkdown = await readFile(path.join(rootDir, 'RESUME.md'), 'utf-8');
+  const [template, resumeMarkdown] = await Promise.all([
+    readFile(path.join(templatesDir, 'index.html'), 'utf-8'),
+    readFile(path.join(rootDir, 'RESUME.md'), 'utf-8'),
+  ]);
   const { meta, introHtml, sections, skills } = await parseSummaryMarkdown(resumeMarkdown);
 
   const findSection = (title: string) => sections.find((section) => section.title === title);
@@ -85,45 +92,22 @@ const renderIndexPage = async (): Promise<string> => {
     )
     .join('');
 
-  return `<!doctype html>
-<html lang="ko">
-  <head>
-    <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>이력서 - 조영도</title>
-    <link rel="icon" type="image/x-icon" href="./favicon.ico" />
-    <link rel="stylesheet" href="./css/index-page.css" />${analyticsScripts}
-  </head>
-  <body>
-    <main class="resume-page">
-      <header class="resume-hero">
-        <div class="hero-header-row">
-          <div class="hero-title-area">
-            <h1>${escapeHtml(meta.name ?? '')}</h1>
-            ${meta.role ? `<p class="hero-role">${escapeHtml(meta.role)}</p>` : ''}
-          </div>
-          ${meta.updated ? `<p class="resume-updated">최근 업데이트: ${escapeHtml(meta.updated)}</p>` : ''}
-        </div>
-
-        <div class="resume-intro">${introHtml}</div>
-      </header>
-
-      <div class="resume-layout">
-        <aside class="resume-sidebar">${sidebarSectionsHtml}${skillsHtml}
-        </aside>
-
-        <div class="resume-main">${mainSectionsHtml}
-        </div>
-      </div>
-    </main>
-  </body>
-</html>
-`;
+  return applyTemplate(template, {
+    analytics: analyticsScripts,
+    name: escapeHtml(meta.name ?? ''),
+    role: meta.role ? `<p class="hero-role">${escapeHtml(meta.role)}</p>` : '',
+    updated: meta.updated ? `<p class="resume-updated">최근 업데이트: ${escapeHtml(meta.updated)}</p>` : '',
+    intro: introHtml,
+    sidebar: `${sidebarSectionsHtml}${skillsHtml}`,
+    main: mainSectionsHtml,
+  });
 };
 
 const renderDetailPage = async (): Promise<string> => {
-  const resumeDetailMarkdown = await readFile(path.join(rootDir, 'RESUME_DETAIL.md'), 'utf-8');
+  const [template, resumeDetailMarkdown] = await Promise.all([
+    readFile(path.join(templatesDir, 'detail.html'), 'utf-8'),
+    readFile(path.join(rootDir, 'RESUME_DETAIL.md'), 'utf-8'),
+  ]);
   const { meta, sections } = await parseResumeMarkdown(resumeDetailMarkdown);
 
   const sectionsHtml = sections
@@ -152,70 +136,22 @@ const renderDetailPage = async (): Promise<string> => {
     })
     .join('');
 
-  return `<!doctype html>
-<html lang="ko">
-  <head>
-    <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>상세 이력서 - 조영도</title>
-    <link rel="icon" type="image/x-icon" href="../favicon.ico" />
-    <link rel="stylesheet" href="../css/detail-page.css" />${analyticsScripts}
-  </head>
-  <body>
-    <div class="progress-bar"></div>
-
-    <main>
-      <p class="version not-important">마지막 수정일: ${escapeHtml(meta.updated ?? '')}</p>
-      ${sectionsHtml}
-    </main>
-
-    <script>
-      const setScrollPercent = () => {
-        const docElem = document.documentElement;
-        const docBody = document.body;
-        const scrollTop = docElem.scrollTop || docBody.scrollTop;
-        const scrollBottom = (docElem.scrollHeight || docBody.scrollHeight) - window.innerHeight;
-        const scrollPercent = (scrollTop / scrollBottom) * 100 + '%';
-
-        document.querySelectorAll('.progress-bar').forEach((element) => {
-          element.style.setProperty('--scrollAmount', scrollPercent);
-        });
-      };
-
-      document.addEventListener('scroll', setScrollPercent);
-      document.addEventListener('click', setScrollPercent);
-
-      document.querySelectorAll('.accordion').forEach((accordion) => {
-        accordion.addEventListener('click', () => {
-          accordion.classList.toggle('active');
-
-          const panel = accordion.nextElementSibling;
-          if (accordion.classList.contains('active')) {
-            panel?.removeAttribute('hidden');
-          } else {
-            panel?.setAttribute('hidden', 'until-found');
-          }
-        });
-      });
-
-      document.querySelectorAll('.panel').forEach((panel) => {
-        panel.addEventListener('beforematch', () => {
-          panel.previousElementSibling?.classList.add('active');
-        });
-      });
-    </script>
-  </body>
-</html>
-`;
+  return applyTemplate(template, {
+    analytics: analyticsScripts,
+    updated: escapeHtml(meta.updated ?? ''),
+    sections: sectionsHtml,
+  });
 };
 
 const build = async () => {
   await rm(distDir, { recursive: true, force: true });
   await mkdir(path.join(distDir, 'detail'), { recursive: true });
 
-  await cp(path.join(rootDir, 'public'), distDir, { recursive: true });
-  await cp(path.join(rootDir, 'src', 'css'), path.join(distDir, 'css'), { recursive: true });
+  await Promise.all([
+    cp(path.join(rootDir, 'public'), distDir, { recursive: true }),
+    cp(path.join(rootDir, 'src', 'css'), path.join(distDir, 'css'), { recursive: true }),
+    cp(path.join(rootDir, 'src', 'js'), path.join(distDir, 'js'), { recursive: true }),
+  ]);
 
   const [indexHtml, detailHtml] = await Promise.all([renderIndexPage(), renderDetailPage()]);
 

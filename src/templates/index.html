@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>이력서 - 조영도</title>
+    <link rel="icon" type="image/x-icon" href="./favicon.ico" />
+    <link rel="stylesheet" href="./css/index-page.css" />{{analytics}}
+  </head>
+  <body>
+    <main class="resume-page">
+      <header class="resume-hero">
+        <div class="hero-header-row">
+          <div class="hero-title-area">
+            <h1>{{name}}</h1>
+            {{role}}
+          </div>
+          {{updated}}
+        </div>
+
+        <div class="resume-intro">{{intro}}</div>
+      </header>
+
+      <div class="resume-layout">
+        <aside class="resume-sidebar">{{sidebar}}</aside>
+
+        <div class="resume-main">{{main}}</div>
+      </div>
+    </main>
+  </body>
+</html>
